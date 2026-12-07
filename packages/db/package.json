@@ -1,0 +1,29 @@
+{
+  "name": "@repo/db",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:migrate": "tsx src/migrate.ts",
+    "db:seed": "tsx src/seed.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.43.1",
+    "postgres": "3.4.5"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "10.24.0",
+    "drizzle-kit": "0.31.1",
+    "tsx": "4.19.4"
+  }
+}
