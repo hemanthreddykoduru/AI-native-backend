@@ -122,5 +122,13 @@ export function createOrgRoutes(
     return c.json({ ok: true }, 200);
   });
 
+  router.get('/:orgId/audit', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    requireAuthz(user.id, orgId, 'org:read');
+    const events = auditService?.listByOrg(orgId) ?? [];
+    return c.json({ events }, 200);
+  });
+
   return router;
 }

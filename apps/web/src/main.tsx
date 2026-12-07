@@ -1,196 +1,346 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Button } from '@heroui/react';
 import '@repo/ui/tokens.css';
-import {
-  AppShell,
-  AsyncBoundary,
-  CopyField,
-  PageHeader,
-  RiskBadge,
-  StatusPill,
-} from '@repo/ui';
+import './index.css';
+import { AppShell, AsyncBoundary, type AsyncState, PageHeader, StatusPill } from '@repo/ui';
+import { LandingPage } from './pages/LandingPage.js';
+import { AuthPage } from './pages/AuthPage.js';
+import { ProjectsPage, type ProjectItem } from './pages/ProjectsPage.js';
+import { DatabasePage } from './pages/DatabasePage.js';
+import { SqlAssistantPage } from './pages/SqlAssistantPage.js';
+import { SecurityPage } from './pages/SecurityPage.js';
+import { MembersPage } from './pages/MembersPage.js';
+import { AuditLogPage, type AuditEventItem } from './pages/AuditLogPage.js';
+import { SettingsPage } from './pages/SettingsPage.js';
 
 type View = 'landing' | 'auth' | 'dashboard';
+type Tab = 'projects' | 'database' | 'sql' | 'security' | 'members' | 'audit' | 'settings';
+
+interface Org {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+const TAB_META: Record<Tab, { title: string; description: string }> = {
+  projects: {
+    title: 'Projects',
+    description: 'Manage your organizations, Postgres databases, and audited schema changes.',
+  },
+  database: {
+    title: 'Database & Branches',
+    description: 'Inspect main and preview branches and connection endpoints.',
+  },
+  sql: {
+    title: 'AI SQL Assistant',
+    description: 'Propose schema and RLS changes, preview diffs, and classify risk.',
+  },
+  security: {
+    title: 'Security & Guardian',
+    description: 'Review RLS enforcement and audit log immutability controls.',
+  },
+  members: {
+    title: 'Members',
+    description: 'Invite team members and manage organization roles.',
+  },
+  audit: {
+    title: 'Audit log',
+    description: 'Append-only, hash-chained security and change events.',
+  },
+  settings: {
+    title: 'Settings',
+    description: 'AWS KMS, S3 storage configuration, and organization lifecycle.',
+  },
+};
 
 export function App() {
   const [view, setView] = useState<View>('landing');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
+  const [tab, setTab] = useState<Tab>('projects');
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authError, setAuthError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  async function handleAuthSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setAuthError(null);
-    const endpoint = authMode === 'signin' ? '/api/auth/sign-in' : '/api/auth/sign-up';
-    const payload =
-      authMode === 'signin' ? { email, password } : { email, password, name: name || 'Developer' };
+  const [orgs, setOrgs] = useState<Org[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEventItem[]>([]);
+  const [dataState, setDataState] = useState<AsyncState>('success');
+  const [errorMsg, setErrorMsg] = useState<string>('');
+  const [newOrgName, setNewOrgName] = useState('');
 
+  const loadOrgs = useCallback(async () => {
+    setDataState('loading');
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const err = (await res.json()) as { message?: string };
-        setAuthError(err.message ?? 'Authentication failed.');
+      const res = await fetch('/api/orgs');
+      if (res.status === 401) {
+        setView('auth');
         return;
       }
-      setUserEmail(email);
-      setView('dashboard');
+      if (!res.ok) {
+        setDataState('error');
+        setErrorMsg('Failed to load organizations.');
+        return;
+      }
+      const data = (await res.json()) as { organizations: Org[] };
+      setOrgs(data.organizations);
+      if (data.organizations.length === 0) {
+        setSelectedOrgId(null);
+        setDataState('empty');
+      } else if (!selectedOrgId && data.organizations[0]) {
+        setSelectedOrgId(data.organizations[0].id);
+      }
     } catch {
-      setAuthError('Could not reach the API server. Start @repo/api on port 3001.');
+      setDataState(navigator.onLine ? 'error' : 'offline');
+      setErrorMsg('Could not reach API server.');
     }
+  }, [selectedOrgId]);
+
+  const loadOrgData = useCallback(
+    async (orgId: string) => {
+      setDataState('loading');
+      try {
+        const [projRes, auditRes] = await Promise.all([
+          fetch(`/api/orgs/${orgId}/projects`),
+          fetch(`/api/orgs/${orgId}/audit`),
+        ]);
+        if (projRes.status === 403 || auditRes.status === 403) {
+          setDataState('permission-denied');
+          return;
+        }
+        if (!projRes.ok || !auditRes.ok) {
+          setDataState('error');
+          setErrorMsg('Failed to load organization data.');
+          return;
+        }
+        const projData = (await projRes.json()) as { projects: ProjectItem[] };
+        const auditData = (await auditRes.json()) as { events: AuditEventItem[] };
+        setProjects(projData.projects);
+        setAuditEvents(auditData.events);
+        setDataState(projData.projects.length === 0 && tab === 'projects' ? 'empty' : 'success');
+      } catch {
+        setDataState(navigator.onLine ? 'error' : 'offline');
+        setErrorMsg('Could not reach API server.');
+      }
+    },
+    [tab],
+  );
+
+  useEffect(() => {
+    if (view === 'dashboard' && userEmail) {
+      void loadOrgs();
+    }
+  }, [view, userEmail, loadOrgs]);
+
+  useEffect(() => {
+    if (view === 'dashboard' && selectedOrgId) {
+      void loadOrgData(selectedOrgId);
+    }
+  }, [view, selectedOrgId, loadOrgData]);
+
+  async function handleCreateOrg(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newOrgName.trim()) return;
+    const slug = newOrgName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const res = await fetch('/api/orgs', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: newOrgName.trim(), slug }),
+    });
+    if (res.ok) {
+      const { organization } = (await res.json()) as { organization: Org };
+      setNewOrgName('');
+      setOrgs((prev) => [...prev, organization]);
+      setSelectedOrgId(organization.id);
+    }
+  }
+
+  async function handleCreateProject(name: string) {
+    if (!selectedOrgId) return;
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const res = await fetch(`/api/orgs/${selectedOrgId}/projects`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name, slug }),
+    });
+    if (res.ok) {
+      await loadOrgData(selectedOrgId);
+    }
+  }
+
+  async function handleInvite(email: string) {
+    if (!selectedOrgId) return;
+    await fetch(`/api/orgs/${selectedOrgId}/invitations`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, role: 'developer' }),
+    });
+  }
+
+  async function handleSignOut() {
+    await fetch('/api/auth/sign-out', { method: 'POST' });
+    setUserEmail(null);
+    setOrgs([]);
+    setSelectedOrgId(null);
+    setView('landing');
   }
 
   if (view === 'landing') {
     return (
-      <div style={{ fontFamily: 'var(--font-sans)', background: 'var(--bg-canvas)', color: 'var(--text-primary)', minHeight: '100vh' }}>
-        <header style={{ borderBottom: '1px solid var(--border-default)', padding: '1rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)' }}>
-          <strong style={{ fontSize: '1.125rem' }}>PROJECT_NAME</strong>
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <button type="button" onClick={() => { setAuthMode('signin'); setView('auth'); }} style={{ padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)', cursor: 'pointer' }}>
-              Sign in
-            </button>
-            <button type="button" onClick={() => { setAuthMode('signup'); setView('auth'); }} style={{ padding: '0.5rem 1rem', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--accent-primary)', color: 'var(--accent-primary-fg)', cursor: 'pointer' }}>
-              Get started
-            </button>
-          </div>
-        </header>
-
-        <main style={{ maxWidth: '56rem', margin: '0 auto', padding: '4rem 2rem' }}>
-          <StatusPill status="healthy" label="Control plane ready" />
-          <h1 style={{ fontSize: '2.5rem', fontWeight: 700, marginTop: '1rem', lineHeight: 1.15 }}>
-            AI-native Postgres backend, with you in control.
-          </h1>
-          <p style={{ marginTop: '1rem', fontSize: '1.125rem', color: 'var(--text-secondary)', maxWidth: '42rem' }}>
-            Describe your app. PROJECT_NAME proposes a Postgres schema, RLS policies, and config, validates them on a preview branch, and applies only approved changes through audited workflows.
-          </p>
-
-          <div style={{ marginTop: '2rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => { setAuthMode('signup'); setView('auth'); }} style={{ padding: '0.75rem 1.5rem', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--accent-primary)', color: 'var(--accent-primary-fg)', fontWeight: 600, cursor: 'pointer' }}>
-              Create your first project
-            </button>
-            <button type="button" onClick={() => { setView('dashboard'); }} style={{ padding: '0.75rem 1.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)', fontWeight: 500, cursor: 'pointer' }}>
-              Preview console
-            </button>
-          </div>
-
-          <section style={{ marginTop: '3.5rem', display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))' }}>
-            <div style={{ padding: '1.25rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)' }}>
-              <RiskBadge level="low" />
-              <h2 style={{ marginTop: '0.75rem', fontSize: '1rem', fontWeight: 600 }}>Preview-first migrations</h2>
-              <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                Every SQL change is parsed, risk-classified, and tested on a preview branch before approval.
-              </p>
-            </div>
-            <div style={{ padding: '1.25rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)' }}>
-              <StatusPill status="healthy" label="RLS enforced" />
-              <h2 style={{ marginTop: '0.75rem', fontSize: '1rem', fontWeight: 600 }}>Hash-chained audit log</h2>
-              <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-                Append-only audit trail with SHA-256 chaining and zero UPDATE/DELETE grants.
-              </p>
-            </div>
-            <div style={{ padding: '1.25rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)' }}>
-              <CopyField label="CLI Quickstart" value="npx project-name init" />
-            </div>
-          </section>
-        </main>
-      </div>
+      <LandingPage
+        onSignIn={() => {
+          setAuthMode('signin');
+          setView('auth');
+        }}
+        onGetStarted={() => {
+          setAuthMode('signup');
+          setView('auth');
+        }}
+        onOpenConsole={() => {
+          setView('dashboard');
+        }}
+      />
     );
   }
 
   if (view === 'auth') {
     return (
-      <div style={{ fontFamily: 'var(--font-sans)', background: 'var(--bg-canvas)', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem' }}>
-        <div style={{ width: '100%', maxWidth: '24rem', padding: '2rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-default)', background: 'var(--bg-surface)' }}>
-          <h1 style={{ fontSize: '1.25rem', fontWeight: 600 }}>
-            {authMode === 'signin' ? 'Sign in to PROJECT_NAME' : 'Create your account'}
-          </h1>
-          <form onSubmit={(e) => { void handleAuthSubmit(e); }} style={{ marginTop: '1.25rem', display: 'grid', gap: '0.75rem' }}>
-            {authMode === 'signup' ? (
-              <input
-                type="text"
-                placeholder="Name"
-                value={name}
-                onChange={(e) => { setName(e.target.value); }}
-                style={{ padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}
-              />
-            ) : null}
-            <input
-              type="email"
-              required
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => { setEmail(e.target.value); }}
-              style={{ padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}
-            />
-            <input
-              type="password"
-              required
-              placeholder="Password (min 8 chars)"
-              value={password}
-              onChange={(e) => { setPassword(e.target.value); }}
-              style={{ padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}
-            />
-            {authError ? (
-              <p role="alert" style={{ fontSize: '0.8125rem', color: 'var(--status-danger)' }}>{authError}</p>
-            ) : null}
-            <button type="submit" style={{ padding: '0.625rem 1rem', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--accent-primary)', color: 'var(--accent-primary-fg)', fontWeight: 600, cursor: 'pointer' }}>
-              {authMode === 'signin' ? 'Sign in' : 'Create account'}
-            </button>
-          </form>
-          <div style={{ marginTop: '1rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem' }}>
-            <button type="button" onClick={() => { setAuthMode(authMode === 'signin' ? 'signup' : 'signin'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-              {authMode === 'signin' ? 'Need an account? Sign up' : 'Already have an account? Sign in'}
-            </button>
-            <button type="button" onClick={() => { setView('landing'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-              Back
-            </button>
-          </div>
-        </div>
-      </div>
+      <AuthPage
+        initialMode={authMode}
+        onSuccess={(email) => {
+          setUserEmail(email);
+          setView('dashboard');
+        }}
+        onBack={() => {
+          setView('landing');
+        }}
+      />
     );
   }
+
+  const meta = TAB_META[tab];
 
   return (
     <AppShell
       sidebar={
-        <nav style={{ padding: '1.25rem', display: 'grid', gap: '0.5rem' }}>
-          <strong style={{ marginBottom: '0.75rem', display: 'block' }}>PROJECT_NAME</strong>
-          <button type="button" onClick={() => { setView('dashboard'); }} style={{ textAlign: 'left', padding: '0.5rem', borderRadius: 'var(--radius-md)', border: 'none', background: 'var(--bg-elevated)', cursor: 'pointer' }}>
-            Projects
-          </button>
-          <button type="button" onClick={() => { setView('landing'); }} style={{ textAlign: 'left', padding: '0.5rem', borderRadius: 'var(--radius-md)', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-            Landing page
+        <nav className="grid gap-1 p-4">
+          <strong className="mb-3 block px-2 text-sm font-semibold">PROJECT_NAME</strong>
+          {orgs.length > 0 ? (
+            <select
+              aria-label="Select organization"
+              value={selectedOrgId ?? ''}
+              onChange={(e) => {
+                setSelectedOrgId(e.target.value);
+              }}
+              className="mb-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"
+            >
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {(Object.keys(TAB_META) as Tab[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setTab(key);
+              }}
+              className={`cursor-pointer rounded-md px-2.5 py-1.5 text-left text-sm ${
+                tab === key
+                  ? 'bg-[var(--bg-elevated)] font-medium text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)]'
+              }`}
+            >
+              {TAB_META[key].title}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setView('landing');
+            }}
+            className="mt-4 cursor-pointer rounded-md px-2.5 py-1.5 text-left text-xs text-[var(--text-muted)] hover:bg-[var(--bg-elevated)]"
+          >
+            Back to landing
           </button>
         </nav>
       }
       header={
-        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+        <div className="flex w-full items-center justify-between">
+          <span className="text-sm text-[var(--text-secondary)]">
             {userEmail ? `Signed in as ${userEmail}` : 'Preview mode'}
           </span>
-          <StatusPill status="healthy" label="API connected" />
+          <div className="flex items-center gap-3">
+            <StatusPill status="healthy" label="API connected" />
+            {userEmail ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => {
+                  void handleSignOut();
+                }}
+              >
+                Sign out
+              </Button>
+            ) : null}
+          </div>
         </div>
       }
     >
-      <PageHeader
-        title="Projects"
-        description="Manage your organizations, Postgres databases, and audited schema changes."
-      />
-      <div style={{ marginTop: '1.5rem' }}>
+      <PageHeader title={meta.title} description={meta.description} />
+
+      {!selectedOrgId && userEmail ? (
+        <form
+          onSubmit={(e) => {
+            void handleCreateOrg(e);
+          }}
+          className="mt-6 flex max-w-md gap-2"
+        >
+          <input
+            type="text"
+            placeholder="New organization name"
+            value={newOrgName}
+            onChange={(e) => {
+              setNewOrgName(e.target.value);
+            }}
+            className="flex-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2 text-sm"
+          />
+          <Button type="submit">Create organization</Button>
+        </form>
+      ) : null}
+
+      <div className="mt-6">
         <AsyncBoundary
-          state="empty"
+          state={tab === 'projects' || tab === 'audit' ? dataState : 'success'}
           emptyProps={{
-            title: 'No projects yet',
-            description: 'Create your first project to provision a Postgres database and start proposing schema changes.',
+            title: tab === 'projects' ? 'No projects yet' : 'No items yet',
+            description:
+              'Create your first project to provision a Postgres database and start proposing schema changes.',
+          }}
+          errorProps={{
+            message: errorMsg,
+            onRetry: () => {
+              if (selectedOrgId) void loadOrgData(selectedOrgId);
+            },
           }}
         >
-          <div />
+          {tab === 'projects' ? (
+            <ProjectsPage projects={projects} onCreateProject={handleCreateProject} />
+          ) : tab === 'database' ? (
+            <DatabasePage />
+          ) : tab === 'sql' ? (
+            <SqlAssistantPage />
+          ) : tab === 'security' ? (
+            <SecurityPage />
+          ) : tab === 'members' ? (
+            <MembersPage onInvite={handleInvite} />
+          ) : tab === 'audit' ? (
+            <AuditLogPage events={auditEvents} />
+          ) : (
+            <SettingsPage />
+          )}
         </AsyncBoundary>
       </div>
     </AppShell>
