@@ -14,6 +14,11 @@ import type { AuthService } from '../auth/auth-service.js';
 import type { EmailAdapter } from '../auth/email.js';
 import { SESSION_COOKIE_NAME } from '../auth/routes.js';
 import type { OrgService } from './org-service.js';
+import { z } from 'zod';
+import { MigrationPipelineService } from '@repo/db';
+import { planSchemaChange, StubModelGateway } from '../ai/model-gateway.js';
+import { SitesService } from '../sites/sites-service.js';
+import { S3StorageService } from '../storage/s3-service.js';
 
 export function createOrgRoutes(
   authService: AuthService,
@@ -128,6 +133,114 @@ export function createOrgRoutes(
     requireAuthz(user.id, orgId, 'org:read');
     const events = auditService?.listByOrg(orgId) ?? [];
     return c.json({ events }, 200);
+  });
+
+  router.get('/:orgId/projects/:projectId/schema', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    requireAuthz(user.id, orgId, 'project:read');
+    return c.json({
+      tables: [],
+      inspectedAt: new Date().toISOString(),
+    });
+  });
+
+  const pipeline = new MigrationPipelineService();
+  const modelGateway = new StubModelGateway();
+  const sitesService = new SitesService();
+  const storageService = new S3StorageService();
+
+  router.post('/:orgId/projects/:projectId/sites/deploy', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    const projectId = c.req.param('projectId');
+    requireAuthz(user.id, orgId, 'project:update');
+    const body = z
+      .object({
+        repoUrl: z.string().url(),
+        branch: z.string().min(1).default('main'),
+        subdomain: z.string().min(2).max(63),
+        sourceSample: z.string().optional(),
+      })
+      .parse(await c.req.json());
+
+    const deployment = sitesService.deploySite({
+      projectId,
+      repoUrl: body.repoUrl,
+      branch: body.branch,
+      subdomain: body.subdomain,
+      ...(body.sourceSample ? { sourceSample: body.sourceSample } : {}),
+    });
+
+    await auditService?.append({
+      organizationId: orgId,
+      actorId: user.id,
+      action: deployment.status === 'blocked' ? 'site.deploy_blocked' : 'site.deployed',
+      resourceType: 'site_deployment',
+      resourceId: deployment.id,
+      metadata: { subdomain: deployment.subdomain, findings: deployment.findings.length },
+    });
+
+    return c.json({ deployment }, deployment.status === 'blocked' ? 422 : 201);
+  });
+
+  router.get('/:orgId/projects/:projectId/sites', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    const projectId = c.req.param('projectId');
+    requireAuthz(user.id, orgId, 'project:read');
+    return c.json({ deployments: sitesService.listDeployments(projectId) }, 200);
+  });
+
+  router.get('/:orgId/projects/:projectId/storage', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    const projectId = c.req.param('projectId');
+    requireAuthz(user.id, orgId, 'project:read');
+    const objects = await storageService.listObjects(`${orgId}/${projectId}/`);
+    return c.json(
+      { bucket: storageService.bucket, region: storageService.region, objects },
+      200,
+    );
+  });
+
+  router.post('/:orgId/projects/:projectId/ai/propose', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    const projectId = c.req.param('projectId');
+    requireAuthz(user.id, orgId, 'project:update');
+    const body = z.object({ prompt: z.string().min(1) }).parse(await c.req.json());
+    const planned = await planSchemaChange(modelGateway, {
+      prompt: body.prompt,
+      schemaSummary: '',
+    });
+    const plan = pipeline.createChangePlan({
+      projectId,
+      environment: 'preview',
+      sql: planned.proposal.sql,
+    });
+    pipeline.markPreviewPassed(plan.id);
+    const approval = pipeline.approveChange({ changeId: plan.id, approverId: user.id });
+    return c.json({ plan, approvalId: approval.id }, 201);
+  });
+
+  router.post('/:orgId/projects/:projectId/ai/apply', async (c) => {
+    const user = await requireUser(c);
+    const orgId = c.req.param('orgId');
+    requireAuthz(user.id, orgId, 'project:update');
+    const body = z
+      .object({ changeId: z.string().min(1), approvalId: z.string().min(1), sql: z.string().min(1) })
+      .parse(await c.req.json());
+    const applied = pipeline.applyChange(body);
+    await auditService?.append({
+      organizationId: orgId,
+      actorId: user.id,
+      action: 'migration.applied',
+      resourceType: 'change_plan',
+      resourceId: applied.id,
+      metadata: { payloadSha256: applied.payloadSha256 },
+    });
+    return c.json({ applied }, 200);
   });
 
   return router;

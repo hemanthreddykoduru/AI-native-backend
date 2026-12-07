@@ -106,3 +106,4 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 export * from './auth.js';
 export * from './orgs.js';
+export * from './ai.js';

@@ -8,6 +8,10 @@ import { LandingPage } from './pages/LandingPage.js';
 import { AuthPage } from './pages/AuthPage.js';
 import { ProjectsPage, type ProjectItem } from './pages/ProjectsPage.js';
 import { DatabasePage } from './pages/DatabasePage.js';
+import { AuthConsolePage } from './pages/AuthConsolePage.js';
+import { StoragePage } from './pages/StoragePage.js';
+import { SitesPage } from './pages/SitesPage.js';
+import { AgentInstallPage } from './pages/AgentInstallPage.js';
 import { SqlAssistantPage } from './pages/SqlAssistantPage.js';
 import { SecurityPage } from './pages/SecurityPage.js';
 import { MembersPage } from './pages/MembersPage.js';
@@ -15,7 +19,18 @@ import { AuditLogPage, type AuditEventItem } from './pages/AuditLogPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 
 type View = 'landing' | 'auth' | 'dashboard';
-type Tab = 'projects' | 'database' | 'sql' | 'security' | 'members' | 'audit' | 'settings';
+type Tab =
+  | 'projects'
+  | 'database'
+  | 'auth'
+  | 'storage'
+  | 'sites'
+  | 'sql'
+  | 'security'
+  | 'agent'
+  | 'members'
+  | 'audit'
+  | 'settings';
 
 interface Org {
   id: string;
@@ -32,6 +47,18 @@ const TAB_META: Record<Tab, { title: string; description: string }> = {
     title: 'Database & Branches',
     description: 'Inspect main and preview branches and connection endpoints.',
   },
+  auth: {
+    title: 'Authentication',
+    description: 'Manage users, sessions, and Row-Level Security identity providers.',
+  },
+  storage: {
+    title: 'Storage (S3)',
+    description: 'Private-by-default S3 buckets and object storage on AWS.',
+  },
+  sites: {
+    title: 'Sites & Deploys',
+    description: 'Connect your Git repo for subdomain hosting and pre-deploy security scans.',
+  },
   sql: {
     title: 'AI SQL Assistant',
     description: 'Propose schema and RLS changes, preview diffs, and classify risk.',
@@ -39,6 +66,10 @@ const TAB_META: Record<Tab, { title: string; description: string }> = {
   security: {
     title: 'Security & Guardian',
     description: 'Review RLS enforcement and audit log immutability controls.',
+  },
+  agent: {
+    title: 'Agent Install',
+    description: 'Connect Claude Code, Codex, Antigravity, or Cursor via CLI & MCP.',
   },
   members: {
     title: 'Members',
@@ -330,10 +361,18 @@ export function App() {
             <ProjectsPage projects={projects} onCreateProject={handleCreateProject} />
           ) : tab === 'database' ? (
             <DatabasePage />
+          ) : tab === 'auth' ? (
+            <AuthConsolePage />
+          ) : tab === 'storage' ? (
+            <StoragePage />
+          ) : tab === 'sites' ? (
+            <SitesPage />
           ) : tab === 'sql' ? (
             <SqlAssistantPage />
           ) : tab === 'security' ? (
             <SecurityPage />
+          ) : tab === 'agent' ? (
+            <AgentInstallPage />
           ) : tab === 'members' ? (
             <MembersPage onInvite={handleInvite} />
           ) : tab === 'audit' ? (
