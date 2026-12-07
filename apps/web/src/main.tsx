@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Button } from '@heroui/react';
 import '@repo/ui/tokens.css';
 import './index.css';
+import { Moon, Sun } from 'lucide-react';
 import { AppShell, AsyncBoundary, type AsyncState, PageHeader, StatusPill } from '@repo/ui';
 import { LandingPage } from './pages/LandingPage.js';
 import { AuthPage } from './pages/AuthPage.js';
@@ -94,6 +95,10 @@ const TAB_META: Record<Tab, { title: string; description: string }> = {
 export function App() {
   const [view, setView] = useState<View>('landing');
   const [tab, setTab] = useState<Tab>('projects');
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.localStorage.getItem('theme') !== 'light';
+  });
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
@@ -257,6 +262,7 @@ export function App() {
   const meta = TAB_META[tab];
 
   return (
+    <div className={darkMode ? 'dark' : ''}>
     <AppShell
       sidebar={
         <nav className="grid gap-1 p-4">
@@ -310,6 +316,20 @@ export function App() {
             {userEmail ? `Signed in as ${userEmail}` : 'Preview mode'}
           </span>
           <div className="flex items-center gap-3">
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              onPress={() => {
+                setDarkMode((prev) => {
+                  const next = !prev;
+                  window.localStorage.setItem('theme', next ? 'dark' : 'light');
+                  return next;
+                });
+              }}
+            >
+              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
             <StatusPill status="healthy" label="API connected" />
             {userEmail ? (
               <Button
@@ -391,6 +411,7 @@ export function App() {
         </AsyncBoundary>
       </div>
     </AppShell>
+    </div>
   );
 }
 
