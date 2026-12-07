@@ -2,27 +2,27 @@
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --bg-canvas: #fafafa;
+  --bg-canvas: #f8f9fa;
   --bg-surface: #ffffff;
-  --bg-elevated: #f4f4f5;
+  --bg-elevated: #f1f3f5;
 
-  --text-primary: #09090b;
+  --text-primary: #171717;
   --text-secondary: #52525b;
   --text-muted: #71717a;
 
   --border-default: #e4e4e7;
   --border-strong: #d4d4d8;
 
-  --accent-primary: #18181b;
-  --accent-primary-fg: #fafafa;
+  --accent-primary: #10b981;
+  --accent-primary-fg: #ffffff;
 
-  --status-success: #15803d;
-  --status-success-bg: #dcfce7;
-  --status-warning: #b45309;
+  --status-success: #10b981;
+  --status-success-bg: #d1fae5;
+  --status-warning: #d97706;
   --status-warning-bg: #fef3c7;
-  --status-danger: #b91c1c;
+  --status-danger: #ef4444;
   --status-danger-bg: #fee2e2;
-  --status-info: #1d4ed8;
+  --status-info: #3b82f6;
   --status-info-bg: #dbeafe;
 
   --radius-sm: 0.25rem;
@@ -31,23 +31,23 @@
 }
 
 .dark {
-  --bg-canvas: #09090b;
-  --bg-surface: #111114;
-  --bg-elevated: #18181b;
+  --bg-canvas: #121212;
+  --bg-surface: #171717;
+  --bg-elevated: #1f1f1f;
 
-  --text-primary: #fafafa;
+  --text-primary: #ededed;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
 
-  --border-default: #27272a;
-  --border-strong: #3f3f46;
+  --border-default: #262626;
+  --border-strong: #363636;
 
-  --accent-primary: #fafafa;
-  --accent-primary-fg: #09090b;
+  --accent-primary: #3ecf8e;
+  --accent-primary-fg: #0a0a0a;
 
-  --status-success: #4ade80;
-  --status-success-bg: #14532d;
-  --status-warning: #fbbf24;
+  --status-success: #3ecf8e;
+  --status-success-bg: #052e16;
+  --status-warning: #f59e0b;
   --status-warning-bg: #451a03;
   --status-danger: #f87171;
   --status-danger-bg: #450a0a;
