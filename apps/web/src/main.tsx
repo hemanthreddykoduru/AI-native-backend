@@ -12,6 +12,7 @@ import { AuthConsolePage } from './pages/AuthConsolePage.js';
 import { StoragePage } from './pages/StoragePage.js';
 import { SitesPage } from './pages/SitesPage.js';
 import { AgentInstallPage } from './pages/AgentInstallPage.js';
+import { DocsPage } from './pages/DocsPage.js';
 import { SqlAssistantPage } from './pages/SqlAssistantPage.js';
 import { SecurityPage } from './pages/SecurityPage.js';
 import { MembersPage } from './pages/MembersPage.js';
@@ -28,6 +29,7 @@ type Tab =
   | 'sql'
   | 'security'
   | 'agent'
+  | 'docs'
   | 'members'
   | 'audit'
   | 'settings';
@@ -70,6 +72,10 @@ const TAB_META: Record<Tab, { title: string; description: string }> = {
   agent: {
     title: 'Agent Install',
     description: 'Connect Claude Code, Codex, Antigravity, or Cursor via CLI & MCP.',
+  },
+  docs: {
+    title: 'Docs & Library',
+    description: 'Quickstart guides, drop-in UI blocks, and error code reference.',
   },
   members: {
     title: 'Members',
@@ -373,6 +379,8 @@ export function App() {
             <SecurityPage />
           ) : tab === 'agent' ? (
             <AgentInstallPage />
+          ) : tab === 'docs' ? (
+            <DocsPage />
           ) : tab === 'members' ? (
             <MembersPage onInvite={handleInvite} />
           ) : tab === 'audit' ? (
