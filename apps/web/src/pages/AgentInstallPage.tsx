@@ -7,8 +7,8 @@ export function AgentInstallPage() {
     <div className="space-y-6">
       <div className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
         <h2 className="text-sm font-semibold">CLI Quickstart</h2>
-        <CopyField label="Link workspace" value="npx project-name init" />
-        <CopyField label="Health check (JSON)" value="npx project-name doctor --json" />
+        <CopyField label="Link workspace" value="npx vibe-push init" />
+        <CopyField label="Health check (JSON)" value="npx vibe-push doctor --json" />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

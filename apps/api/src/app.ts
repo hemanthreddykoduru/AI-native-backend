@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
+import { cors } from 'hono/cors';
 import { ZodError } from 'zod';
-import { AuditService } from '@repo/audit';
+import { AuditService, type AuditRecorder } from '@repo/audit';
 import { AppError, type HealthResponse } from '@repo/contracts';
 import { InMemoryAuthService, type AuthService } from './auth/auth-service.js';
 import { ConsoleEmailAdapter, type EmailAdapter } from './auth/email.js';
 import { createAuthRoutes } from './auth/routes.js';
-import { OrgService } from './orgs/org-service.js';
+import { createDataApiRoutes } from './data-api/routes.js';
+import type { DataApiDeps } from './data-api/context.js';
+import { OrgService, type OrgServiceContract } from './orgs/org-service.js';
 import { createOrgRoutes } from './orgs/routes.js';
 
 type AppVariables = {
@@ -16,9 +19,10 @@ type AppVariables = {
 
 export interface CreateAppOptions {
   authService?: AuthService;
-  orgService?: OrgService;
+  orgService?: OrgServiceContract;
   emailAdapter?: EmailAdapter;
-  auditService?: AuditService;
+  auditService?: AuditRecorder;
+  dataApi?: DataApiDeps;
 }
 
 export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: AppVariables }> {
@@ -35,6 +39,17 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: App
     await next();
   });
 
+  app.use(
+    '/api/v1/*',
+    cors({
+      origin: '*',
+      allowHeaders: ['apikey', 'authorization', 'content-type', 'prefer', 'range', 'x-client-info'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT', 'OPTIONS'],
+      exposeHeaders: ['content-range'],
+      maxAge: 3600,
+    }),
+  );
+
   app.get('/health', (c) => {
     const body: HealthResponse = {
       status: 'ok',
@@ -45,7 +60,13 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: App
   });
 
   app.route('/api/auth', createAuthRoutes(authService));
-  app.route('/api/orgs', createOrgRoutes(authService, orgService, emailAdapter, auditService));
+  app.route(
+    '/api/orgs',
+    createOrgRoutes(authService, orgService, emailAdapter, auditService, options.dataApi),
+  );
+  if (options.dataApi) {
+    app.route('/api/v1', createDataApiRoutes(options.dataApi));
+  }
 
   app.notFound((c) => {
     const requestId = c.get('requestId');
@@ -61,7 +82,10 @@ export function createApp(options: CreateAppOptions = {}): Hono<{ Variables: App
     const requestId = c.get('requestId');
 
     if (err instanceof AppError) {
-      return c.json(err.toEnvelope(requestId), err.status as 400 | 401 | 403 | 404 | 409 | 429 | 500);
+      return c.json(
+        err.toEnvelope(requestId) as never,
+        err.status as 400 | 401 | 403 | 404 | 406 | 409 | 429 | 500,
+      );
     }
 
     if (err instanceof ZodError) {

@@ -55,8 +55,8 @@ const TAB_META: Record<Tab, { title: string; description: string }> = {
     description: 'Manage users, sessions, and Row-Level Security identity providers.',
   },
   storage: {
-    title: 'Storage (S3)',
-    description: 'Private-by-default S3 buckets and object storage on AWS.',
+    title: 'Storage',
+    description: 'Private project buckets, object uploads, downloads and signed URLs.',
   },
   sites: {
     title: 'Sites & Deploys',
@@ -88,7 +88,7 @@ const TAB_META: Record<Tab, { title: string; description: string }> = {
   },
   settings: {
     title: 'Settings',
-    description: 'AWS KMS, S3 storage configuration, and organization lifecycle.',
+    description: 'Project runtime, API keys and storage configuration.',
   },
 };
 
@@ -105,6 +105,7 @@ export function App() {
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [auditEvents, setAuditEvents] = useState<AuditEventItem[]>([]);
   const [dataState, setDataState] = useState<AsyncState>('success');
   const [errorMsg, setErrorMsg] = useState<string>('');
@@ -178,6 +179,18 @@ export function App() {
       void loadOrgData(selectedOrgId);
     }
   }, [view, selectedOrgId, loadOrgData]);
+
+  const selectedProject = projects.find((p) => p.id === selectedProjectId) ?? null;
+
+  useEffect(() => {
+    if (projects.length === 0) {
+      if (selectedProjectId !== null) setSelectedProjectId(null);
+      return;
+    }
+    if (!projects.some((p) => p.id === selectedProjectId)) {
+      setSelectedProjectId(projects[0]?.id ?? null);
+    }
+  }, [projects, selectedProjectId]);
 
   async function handleCreateOrg(e: React.FormEvent) {
     e.preventDefault();
@@ -266,19 +279,36 @@ export function App() {
     <AppShell
       sidebar={
         <nav className="grid gap-1 p-4">
-          <strong className="mb-3 block px-2 text-sm font-semibold">PROJECT_NAME</strong>
+          <strong className="mb-3 block px-2 text-sm font-semibold">Vibe Push</strong>
           {orgs.length > 0 ? (
             <select
               aria-label="Select organization"
               value={selectedOrgId ?? ''}
               onChange={(e) => {
                 setSelectedOrgId(e.target.value);
+                setSelectedProjectId(null);
               }}
               className="mb-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"
             >
               {orgs.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {projects.length > 0 ? (
+            <select
+              aria-label="Select project"
+              value={selectedProjectId ?? ''}
+              onChange={(e) => {
+                setSelectedProjectId(e.target.value);
+              }}
+              className="mb-3 rounded-md border border-[var(--border-default)] bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -386,17 +416,17 @@ export function App() {
           {tab === 'projects' ? (
             <ProjectsPage projects={projects} onCreateProject={handleCreateProject} />
           ) : tab === 'database' ? (
-            <DatabasePage />
+            <DatabasePage orgId={selectedOrgId} project={selectedProject} />
           ) : tab === 'auth' ? (
-            <AuthConsolePage />
+            <AuthConsolePage orgId={selectedOrgId} project={selectedProject} />
           ) : tab === 'storage' ? (
-            <StoragePage />
+            <StoragePage orgId={selectedOrgId} project={selectedProject} />
           ) : tab === 'sites' ? (
-            <SitesPage />
+            <SitesPage orgId={selectedOrgId} project={selectedProject} />
           ) : tab === 'sql' ? (
-            <SqlAssistantPage />
+            <SqlAssistantPage orgId={selectedOrgId} project={selectedProject} />
           ) : tab === 'security' ? (
-            <SecurityPage />
+            <SecurityPage orgId={selectedOrgId} project={selectedProject} />
           ) : tab === 'agent' ? (
             <AgentInstallPage />
           ) : tab === 'docs' ? (
@@ -406,7 +436,7 @@ export function App() {
           ) : tab === 'audit' ? (
             <AuditLogPage events={auditEvents} />
           ) : (
-            <SettingsPage />
+            <SettingsPage orgId={selectedOrgId} project={selectedProject} />
           )}
         </AsyncBoundary>
       </div>

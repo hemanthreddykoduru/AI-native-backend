@@ -28,6 +28,11 @@ export interface ChainVerificationResult {
   brokenAtId?: string;
 }
 
+export interface AuditRecorder {
+  append(input: AuditEventInput): Promise<AuditEventRecord>;
+  listByOrg(organizationId: string): AuditEventRecord[] | Promise<AuditEventRecord[]>;
+}
+
 const SENSITIVE_KEY_PATTERN =
   /password|secret|token|apikey|api_key|authorization|connectionstring|connection_string|privatekey|private_key/i;
 

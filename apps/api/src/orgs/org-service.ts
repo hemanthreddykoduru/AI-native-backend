@@ -12,6 +12,79 @@ export interface Project {
   organizationId: string;
   name: string;
   slug: string;
+  ref?: string;
+}
+
+export interface ProjectKeys {
+  ref: string;
+  apiUrl: string;
+  anonKey: string;
+  serviceKey: string;
+}
+
+export interface OrgMember {
+  userId: string;
+  email: string;
+  name: string;
+  role: Role;
+}
+
+export interface ProjectSchema {
+  policies: Array<{
+    schema: string;
+    table: string;
+    name: string;
+    command: string;
+    roles: string[];
+  }>;
+  extensions: Array<{ name: string; schema: string; version: string }>;
+  tables: Array<{
+    schema: string;
+    name: string;
+    rlsEnabled: boolean;
+    columns: Array<{
+      name: string;
+      dataType: string;
+      isNullable: boolean;
+      defaultValue: string | null;
+      isPrimaryKey: boolean;
+    }>;
+  }>;
+  inspectedAt: string;
+}
+
+export interface OrgServiceContract {
+  getMembershipRole(userId: string, organizationId: string): Role | null | Promise<Role | null>;
+  createOrganization(
+    userId: string,
+    input: { name: string; slug: string },
+  ): Organization | Promise<Organization>;
+  listOrganizationsForUser(userId: string): Organization[] | Promise<Organization[]>;
+  getOrganization(organizationId: string): Organization | Promise<Organization>;
+  createProject(
+    organizationId: string,
+    input: { name: string; slug: string },
+  ): Project | Promise<Project>;
+  listProjects(organizationId: string): Project[] | Promise<Project[]>;
+  inviteMember(
+    organizationId: string,
+    input: { email: string; role: Exclude<Role, 'owner'> },
+  ): { invitationId: string; token: string } | Promise<{ invitationId: string; token: string }>;
+  acceptInvitation(
+    userId: string,
+    userEmail: string,
+    token: string,
+  ): Membership | Promise<Membership>;
+  removeMember(organizationId: string, targetUserId: string): void | Promise<void>;
+  getProjectKeys?(
+    organizationId: string,
+    projectId: string,
+  ): ProjectKeys | null | Promise<ProjectKeys | null>;
+  getProjectSchema?(
+    organizationId: string,
+    projectId: string,
+  ): ProjectSchema | null | Promise<ProjectSchema | null>;
+  listMembers?(organizationId: string): OrgMember[] | Promise<OrgMember[]>;
 }
 
 export interface Membership {
@@ -34,7 +107,7 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export class OrgService {
+export class OrgService implements OrgServiceContract {
   private readonly orgs = new Map<string, Organization>();
   private readonly orgSlugs = new Set<string>();
   private readonly memberships = new Map<string, Membership>();

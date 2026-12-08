@@ -53,7 +53,7 @@ export function AuthPage({ initialMode, onSuccess, onBack }: AuthPageProps) {
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg-canvas)] p-6">
       <div className="w-full max-w-sm rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-8">
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">
-          {mode === 'signin' ? 'Sign in to PROJECT_NAME' : 'Create your account'}
+          {mode === 'signin' ? 'Sign in to Vibe Push' : 'Create your account'}
         </h1>
         <form
           onSubmit={(e) => {

@@ -30,8 +30,8 @@ export function DocsPage() {
       {tab === 'quickstart' ? (
         <div className="space-y-3 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] p-5">
           <h2 className="text-sm font-semibold">Developer &amp; Agent Quickstart</h2>
-          <CopyField label="1. Initialize project" value="npx project-name init" />
-          <CopyField label="2. Verify health (JSON)" value="npx project-name doctor --json" />
+          <CopyField label="1. Initialize project" value="npx vibe-push init" />
+          <CopyField label="2. Verify health (JSON)" value="npx vibe-push doctor --json" />
         </div>
       ) : tab === 'blocks' ? (
         <div className="grid gap-3 md:grid-cols-2">

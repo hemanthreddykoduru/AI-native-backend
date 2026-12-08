@@ -25,6 +25,12 @@ export const ERROR_CODES = {
     retryable: false,
     docsPath: '/docs/errors/not-found',
   },
+  NOT_ACCEPTABLE: {
+    code: 'NOT_ACCEPTABLE',
+    status: 406,
+    retryable: false,
+    docsPath: '/docs/errors/not-acceptable',
+  },
   CONFLICT: {
     code: 'CONFLICT',
     status: 409,
@@ -53,6 +59,7 @@ export const ErrorEnvelopeSchema = z.object({
     'UNAUTHORIZED',
     'FORBIDDEN',
     'NOT_FOUND',
+    'NOT_ACCEPTABLE',
     'CONFLICT',
     'RATE_LIMITED',
     'INTERNAL_ERROR',
@@ -107,3 +114,4 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 export * from './auth.js';
 export * from './orgs.js';
 export * from './ai.js';
+export * from './project.js';

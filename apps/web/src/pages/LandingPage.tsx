@@ -33,7 +33,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenConsole }: LandingVi
       <header className="sticky top-0 z-40 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-8 py-4">
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="flex items-center gap-8">
-            <strong className="text-lg font-semibold tracking-tight">PROJECT_NAME</strong>
+            <strong className="text-lg font-semibold tracking-tight">Vibe Push</strong>
             <nav className="hidden gap-6 text-sm text-[var(--text-secondary)] md:flex">
               <a href="#features" className="transition-colors hover:text-[var(--text-primary)]">
                 Features
@@ -83,7 +83,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenConsole }: LandingVi
             <span className="text-[var(--text-secondary)]">Ship an audited BaaS &amp; site.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-[var(--text-secondary)]">
-            PROJECT_NAME combines an AI-native Postgres backend with instant subdomain hosting.
+            Vibe Push combines an AI-native Postgres backend with instant subdomain hosting.
             Connect your Git repository — every push auto-deploys, scans for vulnerabilities and
             leaked keys, and validates schema changes on a preview branch.
           </p>
@@ -200,7 +200,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenConsole }: LandingVi
                     transition={{ duration: 2, delay: 0.7, repeat: Infinity }}
                   />
                 </svg>
-                <CopyField label="CLI" value="npx project-name init" />
+                <CopyField label="CLI" value="npx vibe-push init" />
               </div>
             </motion.div>
           </div>
@@ -426,8 +426,8 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenConsole }: LandingVi
               </p>
             </div>
             <div className="grid gap-3">
-              <CopyField label="Health check" value="npx project-name doctor --json" />
-              <CopyField label="Link workspace" value="npx project-name init" />
+              <CopyField label="Health check" value="npx vibe-push doctor --json" />
+              <CopyField label="Link workspace" value="npx vibe-push init" />
             </div>
           </div>
         </motion.section>
@@ -486,7 +486,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenConsole }: LandingVi
       </main>
 
       <footer className="border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-8 py-8 text-center text-xs text-[var(--text-muted)]">
-        PROJECT_NAME — AI-native backend platform. Built with Postgres 18, React, and HeroUI.
+        Vibe Push — AI-native backend platform. Built with Postgres 18, React, and HeroUI.
       </footer>
     </div>
   );

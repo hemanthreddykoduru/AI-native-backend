@@ -6,6 +6,8 @@ export interface ProjectItem {
   id: string;
   name: string;
   slug: string;
+  organizationId?: string;
+  ref?: string;
 }
 
 export interface ProjectsPageProps {
@@ -54,6 +56,11 @@ export function ProjectsPage({ projects, onCreateProject }: ProjectsPageProps) {
               <StatusPill status="healthy" label="Active" />
             </div>
             <p className="mt-1 font-mono text-xs text-[var(--text-muted)]">{p.slug}</p>
+            {p.ref ? (
+              <p className="mt-2 truncate font-mono text-[11px] text-[var(--text-muted)]">
+                /api/v1/{p.ref}
+              </p>
+            ) : null}
           </div>
         ))}
       </div>

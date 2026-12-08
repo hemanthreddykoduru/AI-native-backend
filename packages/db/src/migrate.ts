@@ -1,24 +1,20 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import postgres from 'postgres';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+import { applyMigrations } from './migrations.js';
+import { openEngine } from './engine.js';
 
 export async function runMigrations(connectionString: string): Promise<void> {
-  const sql = postgres(connectionString, { max: 1 });
+  const engine = await openEngine({ connectionString });
   try {
-    const db = drizzle(sql);
-    const migrationsFolder = path.resolve(__dirname, '../drizzle');
-    await migrate(db, { migrationsFolder });
+    await applyMigrations(engine);
   } finally {
-    await sql.end();
+    await engine.close();
   }
 }
 
 if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
-  const url =
-    process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/baas_control';
-  await runMigrations(url);
+  const engine = await openEngine({
+    connectionString: process.env['DATABASE_URL'],
+    dataDir: process.env['BAAS_DATA_DIR'] ?? '.data/control',
+  });
+  await applyMigrations(engine);
+  await engine.close();
 }
